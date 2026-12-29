@@ -1,0 +1,31 @@
+name: APK
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Unpack and build
+        run: |
+          unzip -oq project.zip -d work
+          DIR=$(dirname "$(find work -name settings.gradle | head -n 1)")
+          M="$DIR/app/src/main/assets/music"
+          mkdir -p "$M"
+          cp ./*.mp3 music/*.mp3 "$M"/ 2>/dev/null || true
+          gradle -p "$DIR" assembleDebug
+          cp "$DIR/app/build/outputs/apk/debug/app-debug.apk" nulevoy-uzel.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: nulevoy-uzel.apk }
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with: { files: nulevoy-uzel.apk }
